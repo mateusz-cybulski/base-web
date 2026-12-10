@@ -1,10 +1,18 @@
 [tools]
 node = "22.23.3"
 
+[tasks.install]
+description = "Install the dependencies pinned in package-lock.json"
+run = "npm ci"
+
+[tasks.lint]
+description = "Lint the code (ESLint, no warnings allowed)"
+run = "npx eslint --max-warnings=0 ."
+
+[tasks.typecheck]
+description = "Type-check the whole project"
+run = "npx tsc --noEmit"
+
 [tasks.check]
-description = "Lint and type-check this component, as CI does"
-run = """
-if [ -n "${CI:-}" ]; then npm ci; fi
-npx eslint --max-warnings=0 .
-npx tsc --noEmit
-"""
+description = "Everything CI checks: lint and types"
+depends = ["lint", "typecheck"]
