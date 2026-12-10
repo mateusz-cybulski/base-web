@@ -1,0 +1,3 @@
+Copied from the official NestJS skills, github.com/nestjs/agent-skills
+(plugin nestjs, version 0.1.4, commit 5e70f0b, plugins/nestjs/skills/nestjs).
+Local edits are expected; copy it again from that repository to start over.
