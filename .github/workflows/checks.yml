@@ -1,5 +1,6 @@
-# Runs `mise run check` in every component (src/<name>) whose mise.toml defines a `check` task.
-# Owned by the platform: a component opts in through its own task, this file needs no edits.
+# Runs `mise run install` and `mise run check` in every component (src/<name>) whose mise.toml
+# defines a `check` task. Owned by the platform: a component opts in through its own tasks, this
+# file needs no edits.
 name: Checks
 
 on:
@@ -48,4 +49,5 @@ jobs:
       - uses: jdx/mise-action@v5
         with:
           working_directory: src/${{ matrix.component }}
+      - run: mise run install
       - run: mise run check

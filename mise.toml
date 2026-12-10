@@ -40,6 +40,14 @@ fi
 docker compose up --build --watch
 """
 
+[tasks.install]
+description = "Install every component's dependencies (mise run install in src/<name> for one)"
+run = "mise run '//src/...:install'"
+
+[tasks.check]
+description = "Run every component's checks, as CI does (mise run check in src/<name> for one)"
+run = "mise run '//src/...:check'"
+
 [tasks.env]
 description = "Write each component's local .env with the secrets its service.json lists in local_secrets, from Secret Manager with your gcloud login (--dry-run: only list them)"
 run = ".config/scripts/env-pull.sh"
