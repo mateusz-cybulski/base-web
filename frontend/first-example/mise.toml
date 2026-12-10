@@ -1,2 +1,10 @@
 [tools]
 node = "22.23.3"
+
+[tasks.check]
+description = "Lint and type-check this component, as CI does"
+run = """
+if [ -n "${CI:-}" ]; then npm ci; fi
+npx eslint --max-warnings=0 .
+npx tsc --noEmit
+"""
