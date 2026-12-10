@@ -27,6 +27,7 @@ PLATFORM_FILES=(
   .config/terraform/outputs.tf
   .config/terraform/moved.tf
   .github/workflows/terraform.yml
+  .github/workflows/checks.yml
 )
 MODULE_CALL=.config/terraform/main.tf
 REF_FILE=.config/platform-ref

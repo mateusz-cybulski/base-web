@@ -13,8 +13,9 @@
 #   1. Fetches the agents branch of the template repository (a copy of a .claude folder).
 #   2. Reads .claude/stacks.conf from it: which technologies exist and what each one installs.
 #   3. Shows every skill/agent in a checklist (gum), with the stack's ones and the ones
-#      already installed preselected. Without a terminal or gum, or with --yes, it skips
-#      the checklist and uses the stack's entries.
+#      already installed preselected. Without a terminal or gum it skips the checklist and
+#      adds the stack's entries to the installed ones; with --yes it installs exactly the
+#      stack's entries (plus the ones named as arguments).
 #   4. Copies the chosen entries (e.g. .claude/skills/nextjs-best-practices) into this project.
 #   5. Removes entries it installed earlier that were not chosen.
 #
@@ -194,10 +195,16 @@ entry_techs() {
 
 if $assume_yes; then
   :
-elif [[ ! -t 0 || ! -t 1 ]]; then
-  echo "No terminal: installing the stack's entries without asking."
-elif ! command -v gum >/dev/null; then
-  echo "gum not found (run: mise install): installing the stack's entries without asking."
+elif [[ ! -t 0 || ! -t 1 ]] || ! command -v gum >/dev/null; then
+  # Nobody to ask (e.g. called by add-setup): add the stack's entries, keep the ones chosen before.
+  for entry in $managed; do
+    has "$available" "$entry" && ! has "$wanted" "$entry" && wanted+=" $entry"
+  done
+  if command -v gum >/dev/null; then
+    echo "No terminal: installing the stack's entries and keeping the installed ones, without asking."
+  else
+    echo "gum not found (run: mise install): installing the stack's entries and keeping the installed ones, without asking."
+  fi
 else
   # One line per entry: "<entry>  <technologies>"; the entry is the first word.
   items=()

@@ -1,0 +1,51 @@
+# Runs `mise run check` in every component (src/<name>) whose mise.toml defines a `check` task.
+# Owned by the platform: a component opts in through its own task, this file needs no edits.
+name: Checks
+
+on:
+  push:
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  components:
+    name: Find components
+    runs-on: ubuntu-latest
+    outputs:
+      names: ${{ steps.find.outputs.names }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: find
+        run: |
+          names="$(for config in src/*/mise.toml; do
+            [ -e "$config" ] || continue
+            grep -qE '^\[tasks\.check\]' "$config" && basename "$(dirname "$config")"
+          done | jq -R . | jq -sc .)"
+          echo "names=$names" >> "$GITHUB_OUTPUT"
+          echo "Components with a check task: $names"
+
+  check:
+    name: Checks (${{ matrix.component }})
+    needs: components
+    if: needs.components.outputs.names != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        component: ${{ fromJSON(needs.components.outputs.names) }}
+    defaults:
+      run:
+        working-directory: src/${{ matrix.component }}
+    env:
+      MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+        with:
+          working_directory: src/${{ matrix.component }}
+      - run: mise run check

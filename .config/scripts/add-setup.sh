@@ -94,6 +94,10 @@ echo "Copied $component to src/$name"
 # --- Register in the local dev stack -----------------------------------------
 
 if [[ -f "$dest/compose.yml" ]]; then
+  # A file without a final newline would get the entry on its last line.
+  if [[ -s "$COMPOSE_FILE_PATH" && -n "$(tail -c 1 "$COMPOSE_FILE_PATH")" ]]; then
+    echo >>"$COMPOSE_FILE_PATH"
+  fi
   echo "  - ../src/$name/compose.yml" >>"$COMPOSE_FILE_PATH"
   echo "Added src/$name/compose.yml to .config/docker-compose.yml"
 fi
