@@ -3,7 +3,7 @@ name: platform
 description: "Use whenever you add, rename, remove or configure a component under src/, write a Dockerfile, compose.yml, service.json or lefthook.yml for one, read another service's URL, set environment variables or GCP permissions for a service, or wonder how code gets deployed. Describes this repo's platform: each src/<name> with a Dockerfile is a Cloud Run service on its own subdomain, deployed by Terraform from GitHub Actions; local dev runs through docker compose and mise."
 license: MIT
 metadata:
-  version: "1.7.0"
+  version: "1.8.0"
 ---
 
 # Platform: how components become services
@@ -36,7 +36,7 @@ This repo is a template: a project may have only a frontend, only a backend (API
 ## 2. Adding a component
 
 - From a template: `mise run add-setup <group>/<template> [name]` (templates live on the `templates` branch; the name defaults to the group, e.g. `frontend/next` -> `src/frontend`). It copies the template, replaces `__NAME__` in `compose.yml` and `lefthook.yml`, adds the compose file to `.config/docker-compose.yml`, installs the component's mise tools and offers matching Claude skills.
-- By hand, a component needs: `Dockerfile`, `.dockerignore`, `Dockerfile.dev`, `compose.yml`, `lefthook.yml`, `mise.toml`, optionally `service.json`; then add `  - ../src/<name>/compose.yml` under `include:` in `.config/docker-compose.yml`.
+- By hand, a component needs: `Dockerfile`, `.dockerignore`, `Dockerfile.dev`, `compose.yml`, `lefthook.yml`, `mise.toml` with a `check` task (section 8), optionally `service.json`; then add `  - ../src/<name>/compose.yml` under `include:` in `.config/docker-compose.yml`.
 - After adding a component, run `mise run agents` to install the skills for its stack.
 
 ### Skills: shared on the agents branch, or local to one project
@@ -131,7 +131,21 @@ services:
 ## 8. Checks
 
 - `src/<name>/lefthook.yml` declares the component's hooks; the root `.config/lefthook.yml` picks them up with `extends: src/*/lefthook.yml`. Use `root: src/<name>/` and prefix job names with the component name.
-- Hooks run only where lefthook is installed, only on staged files, and `git commit --no-verify` skips them. So the components' checks also run in `.github/workflows/checks.yml` on every push to any branch (not on `pull_request` too: a pull request shows its head commit's run, and both triggers would run everything twice; a newer push to the same branch cancels the older run): one job per component, each running the **whole-project** versions of its hooks (ESLint, tsc, Steiger and Prettier over everything; ruff, mypy and pytest, whose PostgreSQL testcontainers starts on the runner's Docker). Tool versions come from the component's `mise.toml`. Adding a component means adding its job there.
+- Hooks run only where lefthook is installed, only on staged files, and `git commit --no-verify` skips them. So every component's checks also run in `.github/workflows/checks.yml` on every push to any branch (not on `pull_request` too: a pull request shows its head commit's run, and both triggers would run everything twice; a newer push to the same branch cancels the older run).
+- **The workflow is generic and owned by the platform** (`mise run platform` updates it): it lists the components whose `mise.toml` defines a `check` task and runs `mise run check` in each, one job per component, tools from that `mise.toml`. Never add a component-specific job to it; a component opts in with its task:
+
+  ```toml
+  # src/<name>/mise.toml
+  [tasks.check]
+  description = "Lint, type-check and test this component, as CI does"
+  run = """
+  if [ -n "${CI:-}" ]; then npm ci; fi
+  npx eslint --max-warnings=0 .
+  npx tsc --noEmit
+  """
+  ```
+
+  The task runs the **whole-project** versions of the component's hooks (ESLint, tsc, Steiger and Prettier over everything; ruff, mypy and pytest) plus its tests. It installs dependencies only under `CI` (locally they are already there), and it brings what its tests need: a database comes from testcontainers or a throwaway `docker run` (the runner has Docker), so the task works the same on a laptop and in CI. Run `mise run check` in the component folder before pushing.
 - Make the checks required for merging: in GitHub, a branch ruleset on `main` requiring the "Checks" jobs to pass. `terraform.yml` still deploys on every push to `main`, so a red check that is not required does not stop a deploy.
 - GitHub Actions also runs Terraform (fmt, validate, plan on PR, apply on `main`). A broken production image is first noticed on deploy: build it locally before pushing (`docker build src/<name>`, amd64 by default here).
 
@@ -142,5 +156,5 @@ services:
 3. `service.json` only if defaults do not fit; no secrets in it; minimal `roles`.
 4. Other services addressed through `<NAME>_URL`, read at runtime, and optional: the service works (or fails with a clear message) when they do not exist; no `localhost` fallback in production.
 5. `compose.yml` + `Dockerfile.dev` work with `mise run dev`; compose file listed in `.config/docker-compose.yml`.
-6. `lefthook.yml` jobs pass, and the component has a job in `.github/workflows/checks.yml`; `mise run agents` run for the new stack.
+6. `lefthook.yml` jobs pass, and `mise run check` passes in the component folder (CI runs the same task); `mise run agents` run for the new stack.
 7. New GCP APIs or resources added to Terraform before code depends on them, without assuming any particular service exists.
