@@ -127,13 +127,14 @@ Generated SQL (checked): `"id" uuid NOT NULL DEFAULT gen_random_uuid()`, `"vat_r
 // package.json scripts
 "migration:generate": "nest build && typeorm -d dist/database/data-source.js migration:generate",
 "migration:check": "nest build && typeorm -d dist/database/data-source.js migration:generate --check src/database/migrations/Check",
-"migrate": "node dist/database/migrate.js"
+"migrate": "node dist/database/migrate.js",
+"start:prod": "node dist/database/migrate.js && node dist/main.js"
 ```
 
 `npm run migration:generate -- src/database/migrations/AddCoupons`, then import the class in `data-source.ts` and add it to `migrations`.
 
 ```typescript
-// src/database/migrate.ts: run once per deploy, before the app and the workers
+// src/database/migrate.ts: runs before the app starts (or as a deploy step); safe when several start at once
 import dataSource from './data-source.js';
 
 const MIGRATION_LOCK_KEY = 727_001;
@@ -154,13 +155,16 @@ try {
 - Checked: four concurrent runs on a fresh database: one applied the migration, three applied none. Without the lock, two concurrent `typeorm migration:run` fail (`duplicate key value violates unique constraint "pg_class_relname_nsp_index"` creating the `migrations` table).
 - The lock is held on one connection (`queryRunner`), and released on the same one.
 
-Compose (pattern, not part of the check): a `migrate` service from the same image with `command: node dist/database/migrate.js`, and on `api` and `worker`:
+Start-up command (pattern, not part of the check), in the Dockerfile of the API and of the worker:
 
-```yaml
-depends_on:
-  migrate:
-    condition: service_completed_successfully
+```dockerfile
+CMD ["sh", "-c", "node dist/database/migrate.js && exec node dist/main.js"]
+# worker: "node dist/database/migrate.js && exec node dist/worker.js"
 ```
+
+`exec` hands the process over to Node, so it receives the container's stop signal for a graceful shutdown. If the migration fails, the container exits and is restarted; the platform's health check keeps it out of traffic meanwhile.
+
+As a deploy step instead: run `node dist/database/migrate.js` once from the same image (a one-off job in the pipeline) and start the app with plain `node dist/main.js`.
 
 ## Module wiring
 
